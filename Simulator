@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Carrying Capacity Data Generator</title>
+  <style>
+    body { font-family: system-ui, Arial, sans-serif; padding: 16px; max-width: 720px; }
+    label { display: block; margin: 8px 0; }
+    input[type="number"] { width: 120px; }
+    table { border-collapse: collapse; margin-top: 12px; width: 100%; }
+    th, td { border: 1px solid #ccc; padding: 6px 8px; text-align: right; }
+    th { text-align: left; background: #f5f5f5; }
+    .controls { margin-bottom: 12px; }
+    .note { font-size: 0.9em; color: #555; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <h2>Carrying Capacity Data Generator</h2>
+
+  <div class="controls">
+    <label>Starting Population:
+      <input type="number" id="startPop" value="50" min="0" step="1">
+    </label>
+
+    <label>Birth Rate (as decimal):
+      <input type="number" id="birthRate" step="0.01" value="0.30" min="0" max="5">
+    </label>
+
+    <label>Death Rate (as decimal):
+      <input type="number" id="deathRate" step="0.01" value="0.10" min="0" max="5">
+    </label>
+
+    <label>Number of Seasons:
+      <input type="number" id="seasons" value="10" min="1" step="1">
+    </label>
+
+    <button id="generateBtn">Generate Data</button>
+
+    <div class="note">
+      The carrying capacity (K) is hidden — students should determine it graphically. After season 6 every run includes both multiplicative variability on growth and an additive environmental shock so fluctuations always appear.
+    </div>
+  </div>
+
+  <h3>Population Over Time</h3>
+  <table id="dataTable" aria-live="polite">
+    <thead>
+      <tr><th>Season</th><th>Population</th></tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+
+  <script>
+    function generateData() {
+      const startPop = parseFloat(document.getElementById('startPop').value);
+      const birthRate = parseFloat(document.getElementById('birthRate').value);
+      const deathRate = parseFloat(document.getElementById('deathRate').value);
+      const seasons = parseInt(document.getElementById('seasons').value, 10);
+
+      // basic validation
+      if (Number.isNaN(startPop) || Number.isNaN(birthRate) || Number.isNaN(deathRate) || Number.isNaN(seasons)) {
+        alert('Please enter valid numeric values.');
+        return;
+      }
+      if (seasons <= 0) {
+        alert('Number of seasons must be at least 1.');
+        return;
+      }
+
+      // Hidden carrying capacity between 180 and 250 (inclusive)
+      const K = Math.floor(Math.random() * 71) + 180; // 180..250
+
+      // intrinsic growth rate (r)
+      let r = birthRate - deathRate;
+
+      // Keep r in a reasonable range for stable discrete-time logistic behavior.
+      const R_MAX = 1.0;
+      const R_MIN = -0.9;
+      if (r > R_MAX) r = R_MAX;
+      if (r < R_MIN) r = R_MIN;
+
+      // Noise parameters (always applied after season 6)
+      const MULTIPLICATIVE_NOISE_RANGE = 0.5; // ±50% on the growth increment
+      const SHOCK_FRACTION_OF_K = 0.20;      // additive shock up to ±20% of K
+
+      // Prepare table body
+      const tbody = document.querySelector('#dataTable tbody');
+      tbody.innerHTML = '';
+
+      let pop = Math.max(0, startPop);
+
+      const frag = document.createDocumentFragment();
+
+      for (let t = 1; t <= seasons; t++) {
+        // base logistic increment: r * N * (1 - N/K)
+        let increment = r * pop * (1 - pop / K);
+
+        if (t > 6) {
+          // multiplicative noise on the increment: uniform between -MULTIPLICATIVE_NOISE_RANGE and +MULTIPLICATIVE_NOISE_RANGE
+          const fracNoise = (Math.random() - 0.5) * 2 * MULTIPLICATIVE_NOISE_RANGE;
+          const incrementWithNoise = increment * (1 + fracNoise);
+
+          // additive shock every season after 6 (always applied, magnitude varies)
+          const shock = (Math.random() - 0.5) * 2 * SHOCK_FRACTION_OF_K * K; // ±shockFraction*K
+
+          pop = pop + incrementWithNoise + shock;
+        } else {
+          // before season 7 just normal logistic increment
+          pop = pop + increment;
+        }
+
+        // keep within sensible bounds
+        if (pop < 0) pop = 0;
+        // small safeguard to avoid numerical explosions in pathological parameter choices
+        if (pop > 10 * K) pop = 10 * K;
+
+        const tr = document.createElement('tr');
+        const tdSeason = document.createElement('td');
+        tdSeason.style.textAlign = 'left';
+        tdSeason.textContent = String(t);
+        const tdPop = document.createElement('td');
+        tdPop.textContent = pop.toFixed(2);
+
+        tr.appendChild(tdSeason);
+        tr.appendChild(tdPop);
+        frag.appendChild(tr);
+      }
+
+      tbody.appendChild(frag);
+    }
+
+    document.getElementById('generateBtn').addEventListener('click', generateData);
+  </script>
+</body>
+</html>
